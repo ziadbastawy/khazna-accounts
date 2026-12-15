@@ -255,30 +255,30 @@ function openDetail(id) {
     sound.textContent = post.sound;
   }
 
-  const media = $('.detail-media', dlg);
-  const files = post.cover ? [{ ...post.cover, isCover: true }, ...post.media] : post.media;
-  media.replaceChildren(
-    ...files.map((m) => {
-      const fig = el('figure');
-      if (m.isCover) fig.append(el('figcaption', 'small muted', 'Cover'));
-      if (m.type === 'video') {
-        const v = document.createElement('video');
-        v.src = urlFor(m.path);
-        v.controls = true;
-        v.preload = 'metadata';
-        fig.append(v);
-      } else {
-        const img = document.createElement('img');
-        img.src = urlFor(m.path);
-        img.alt = m.name ?? '';
-        fig.append(img);
-      }
-      const link = el('a', 'small', 'Download');
-      link.href = urlFor(m.path) + `&download=${encodeURIComponent(m.name ?? '')}`;
-      fig.append(link);
-      return fig;
-    }),
-  );
+  const figure = (m) => {
+    const fig = el('figure');
+    if (m.type === 'video') {
+      const v = document.createElement('video');
+      v.src = urlFor(m.path);
+      v.controls = true;
+      v.preload = 'metadata';
+      fig.append(v);
+    } else {
+      const img = document.createElement('img');
+      img.src = urlFor(m.path);
+      img.alt = m.name ?? '';
+      fig.append(img);
+    }
+    const link = el('a', 'small', 'Download');
+    link.href = urlFor(m.path) + `&download=${encodeURIComponent(m.name ?? '')}`;
+    fig.append(link);
+    return fig;
+  };
+  // Cover on its own row, media on the row below.
+  $('.detail-cover-wrap', dlg).hidden = !post.cover;
+  $('.detail-cover', dlg).replaceChildren(...(post.cover ? [figure(post.cover)] : []));
+  $('.detail-media-title', dlg).hidden = !post.media.length;
+  $('.detail-media', dlg).replaceChildren(...post.media.map(figure));
   dlg.showModal();
 }
 

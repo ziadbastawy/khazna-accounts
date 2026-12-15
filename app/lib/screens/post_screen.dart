@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../downloader.dart';
 import '../models.dart';
 import '../widgets/common.dart';
+import 'media_viewer.dart';
 
 /// Everything needed to publish: media to save, caption to copy, status.
 class PostScreen extends StatefulWidget {
@@ -49,6 +50,39 @@ class _PostScreenState extends State<PostScreen> {
     }
   }
 
+  void _preview(MediaItem m) {
+    final url = widget.urls[m.path];
+    if (url == null) return _toast('Link expired, go back and refresh');
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => MediaViewer(item: m, url: url)));
+  }
+
+  /// Tappable preview (opens the player/viewer) with a Save button under it.
+  Widget _tile(MediaItem m) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        GestureDetector(
+          onTap: () => _preview(m),
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              MediaThumb(item: m, url: widget.urls[m.path], size: 112),
+              if (m.isVideo)
+                const Icon(Icons.play_circle_fill, size: 44, color: Colors.white),
+            ],
+          ),
+        ),
+        TextButton.icon(
+          onPressed: _saving.contains(m.path) ? null : () => _save(m),
+          icon: _saving.contains(m.path)
+              ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
+              : Icon(_saved.contains(m.path) ? Icons.check : Icons.download, size: 18),
+          label: Text(_saved.contains(m.path) ? 'Saved' : 'Save'),
+        ),
+      ],
+    );
+  }
+
   Future<void> _copySound() async {
     await Clipboard.setData(ClipboardData(text: post.sound));
     _toast('Sound copied');
@@ -91,7 +125,15 @@ class _PostScreenState extends State<PostScreen> {
           ),
           const SizedBox(height: 24),
 
-          // Media
+          // Cover (own row)
+          if (post.cover != null) ...[
+            Text('Cover', style: Theme.of(context).textTheme.titleSmall),
+            const SizedBox(height: 8),
+            Align(alignment: Alignment.centerLeft, child: _tile(post.cover!)),
+            const SizedBox(height: 16),
+          ],
+
+          // Media (own row, scrolls sideways)
           Row(children: [
             Text('Media · ${post.mediaSummary}', style: Theme.of(context).textTheme.titleSmall),
             const Spacer(),
@@ -103,28 +145,16 @@ class _PostScreenState extends State<PostScreen> {
               ),
           ]),
           const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final m in post.files)
-                Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (m == post.cover) const Text('Cover', style: TextStyle(fontSize: 12)),
-                    MediaThumb(item: m, url: widget.urls[m.path], size: 104),
-                    TextButton.icon(
-                      onPressed: _saving.contains(m.path) ? null : () => _save(m),
-                      icon: _saving.contains(m.path)
-                          ? const SizedBox(
-                              width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
-                          : Icon(_saved.contains(m.path) ? Icons.check : Icons.download, size: 18),
-                      label: Text(_saved.contains(m.path) ? 'Saved' : 'Save'),
-                    ),
-                  ],
-                ),
-            ],
-          ),
+          if (post.media.isNotEmpty)
+            SizedBox(
+              height: 200,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: post.media.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 10),
+                itemBuilder: (_, i) => _tile(post.media[i]),
+              ),
+            ),
           const SizedBox(height: 24),
 
           // Caption
