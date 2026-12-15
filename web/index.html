@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>Como · Posts board</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">Como <span class="muted">posts board</span></div>
+    <div class="topbar-actions">
+      <span id="sync-status" class="muted small"></span>
+      <button id="new-post-btn" class="btn primary" hidden>+ New post</button>
+    </div>
+  </header>
+
+  <main>
+    <section id="gate" class="gate" hidden>
+      <h1>Secret link needed</h1>
+      <p id="gate-msg">Open this board using the secret link you were sent.</p>
+    </section>
+
+    <section id="board" class="board" hidden>
+      <div class="column" data-status="undone">
+        <h2>Undone <span class="count"></span></h2>
+        <div class="cards"></div>
+      </div>
+      <div class="column" data-status="in_progress">
+        <h2>In progress <span class="count"></span></h2>
+        <div class="cards"></div>
+      </div>
+      <div class="column" data-status="done">
+        <h2>Done <span class="count"></span></h2>
+        <div class="cards"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- New / edit post -->
+  <dialog id="post-dialog">
+    <form id="post-form" method="dialog">
+      <h2 id="post-dialog-title">New post</h2>
+
+      <label>Platform
+        <select name="platform" required>
+          <option value="instagram">Instagram</option>
+          <option value="tiktok">TikTok</option>
+        </select>
+      </label>
+
+      <label>Post time
+        <input type="datetime-local" name="scheduled_at" required>
+      </label>
+
+      <label>Caption
+        <textarea name="caption" rows="6" placeholder="Write the caption here…"></textarea>
+      </label>
+
+      <label id="media-field">Media
+        <input type="file" name="media" accept="image/*,video/*" multiple>
+        <span class="muted small">One or more photos, or one video (reel). Max 50 MB per file.</span>
+      </label>
+      <div id="media-preview" class="media-preview"></div>
+
+      <p id="form-error" class="error" hidden></p>
+      <p id="form-progress" class="muted small" hidden></p>
+
+      <div class="dialog-actions">
+        <button type="button" class="btn" data-close>Cancel</button>
+        <button type="submit" class="btn primary" id="post-submit">Save post</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Post details -->
+  <dialog id="detail-dialog">
+    <div class="detail">
+      <div class="detail-head">
+        <span class="platform-badge"></span>
+        <span class="detail-time"></span>
+      </div>
+      <div class="detail-media"></div>
+      <h3>Caption</h3>
+      <pre class="detail-caption"></pre>
+      <div class="dialog-actions">
+        <button type="button" class="btn danger" id="detail-delete">Delete</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn" id="detail-copy">Copy caption</button>
+        <button type="button" class="btn" id="detail-edit">Edit</button>
+        <button type="button" class="btn primary" data-close>Close</button>
+      </div>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
