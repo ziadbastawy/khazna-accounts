@@ -1,0 +1,192 @@
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
+
+import '../api.dart';
+import '../models.dart';
+import '../widgets/post_card.dart';
+import 'post_screen.dart';
+
+const _refreshEvery = Duration(seconds: 60);
+
+class HomeScreen extends StatefulWidget {
+  const HomeScreen({super.key, required this.api, required this.onForgetKey});
+
+  final BoardApi api;
+  final Future<void> Function() onForgetKey;
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
+  List<Post> _posts = [];
+  final Map<String, String> _urls = {};
+  DateTime? _urlsFetchedAt;
+  bool _loading = true;
+  String? _error;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _refresh();
+    _timer = Timer.periodic(_refreshEvery, (_) => _refresh(silent: true));
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _refresh(silent: true);
+  }
+
+  Future<void> _refresh({bool silent = false}) async {
+    if (!silent) setState(() => _loading = true);
+    try {
+      final posts = await widget.api.fetchPosts();
+      await _ensureUrls(posts);
+      if (!mounted) return;
+      setState(() {
+        _posts = posts;
+        _error = null;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _error = e.toString());
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  /// Signed links last an hour; renew them all after 45 minutes.
+  Future<void> _ensureUrls(List<Post> posts) async {
+    final stale = _urlsFetchedAt == null ||
+        DateTime.now().difference(_urlsFetchedAt!) > const Duration(minutes: 45);
+    if (stale) _urls.clear();
+    final missing = [
+      for (final p in posts)
+        for (final m in p.media)
+          if (!_urls.containsKey(m.path)) m.path,
+    ];
+    if (missing.isEmpty) return;
+    _urls.addAll(await widget.api.signedUrls(missing));
+    if (stale) _urlsFetchedAt = DateTime.now();
+  }
+
+  Future<void> _setStatus(Post post, PostStatus status) async {
+    final previous = post.status;
+    setState(() => post.status = status);
+    try {
+      await widget.api.updateStatus(post.id, status);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => post.status = previous);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not update: $e')));
+    }
+  }
+
+  Future<void> _open(Post post) async {
+    await Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => PostScreen(
+        post: post,
+        urls: _urls,
+        onStatus: (s) => _setStatus(post, s),
+      ),
+    ));
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _confirmForget() async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Disconnect this phone?'),
+        content: const Text('You will need the secret link again to reconnect.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Disconnect')),
+        ],
+      ),
+    );
+    if (yes == true) await widget.onForgetKey();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final byStatus = {
+      for (final s in PostStatus.values) s: _posts.where((p) => p.status == s).toList(),
+    };
+    // Done: most recent first.
+    byStatus[PostStatus.done] = byStatus[PostStatus.done]!.reversed.toList();
+
+    return DefaultTabController(
+      length: 3,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Como'),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.refresh),
+              tooltip: 'Refresh',
+              onPressed: _loading ? null : _refresh,
+            ),
+            PopupMenuButton<String>(
+              onSelected: (v) {
+                if (v == 'forget') _confirmForget();
+              },
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: 'forget', child: Text('Disconnect')),
+              ],
+            ),
+          ],
+          bottom: TabBar(tabs: [
+            for (final s in PostStatus.values) Tab(text: '${s.label} (${byStatus[s]!.length})'),
+          ]),
+        ),
+        body: Column(
+          children: [
+            if (_loading) const LinearProgressIndicator(minHeight: 2),
+            if (_error != null)
+              MaterialBanner(
+                content: Text('Offline or server error: $_error'),
+                actions: [TextButton(onPressed: _refresh, child: const Text('Retry'))],
+              ),
+            Expanded(
+              child: TabBarView(children: [
+                for (final s in PostStatus.values) _list(byStatus[s]!),
+              ]),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _list(List<Post> posts) {
+    return RefreshIndicator(
+      onRefresh: _refresh,
+      child: posts.isEmpty
+          ? ListView(children: const [
+              SizedBox(height: 120),
+              Center(child: Text('Nothing here')),
+            ])
+          : ListView.builder(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              itemCount: posts.length,
+              itemBuilder: (_, i) => PostCard(
+                post: posts[i],
+                urls: _urls,
+                onTap: () => _open(posts[i]),
+                onStatus: (s) => _setStatus(posts[i], s),
+              ),
+            ),
+    );
+  }
+}
