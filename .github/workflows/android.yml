@@ -50,13 +50,19 @@ jobs:
           mkdir -p ~/.gradle/init.d
           cat > ~/.gradle/init.d/mirror.gradle <<'GRADLE'
           def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+          def useMirror = { repo ->
+            if (repo instanceof MavenArtifactRepository && repo.url.toString().contains('repo.maven.apache.org')) {
+              repo.url = mirror
+            }
+          }
           beforeSettings { settings ->
             settings.pluginManagement.repositories { maven { url = mirror } }
-            settings.dependencyResolutionManagement.repositories { maven { url = mirror } }
+            settings.pluginManagement.repositories.configureEach(useMirror)
+            settings.dependencyResolutionManagement.repositories.configureEach(useMirror)
           }
           allprojects {
-            buildscript { repositories { maven { url = mirror } } }
-            repositories { maven { url = mirror } }
+            buildscript { repositories.configureEach(useMirror) }
+            repositories.configureEach(useMirror)
           }
           GRADLE
       - run: flutter pub get
