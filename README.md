@@ -21,7 +21,7 @@ web/                                the website (plain HTML/CSS/JS, no build ste
 2. In the Supabase **SQL editor**, run `supabase/migrations/0001_init.sql`.
 3. Still in the SQL editor, run `supabase/set_board_key.sql`. It shows the secret key once. Keep it.
 4. Put the **Project URL** and **anon public key** (Project Settings → API) in `web/config.js`.
-5. Host the `web/` folder on any static host (for example Vercel or Netlify, with `web` as the root directory).
+5. The `web/` folder is deployed to GitHub Pages by `.github/workflows/pages.yml` on every push to `main` (Settings → Pages → Source: GitHub Actions). Live at https://ziadbastawy.github.io/khazna-accounts/
 6. Share the link `https://<your-site>/#key=<secret key>`. The site remembers the key on that device and removes it from the address bar.
 
 To change the key later (for example if the link leaked), run `set_board_key.sql` again and share the new link.
