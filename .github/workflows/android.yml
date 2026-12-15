@@ -45,9 +45,29 @@ jobs:
           keyAlias=como
           keyPassword=$KEYSTORE_PASSWORD
           PROPS
+      - name: Use Google's Maven Central mirror first (Maven Central often rate-limits CI)
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat > ~/.gradle/init.d/mirror.gradle <<'GRADLE'
+          def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+          beforeSettings { settings ->
+            settings.pluginManagement.repositories { maven { url = mirror } }
+            settings.dependencyResolutionManagement.repositories { maven { url = mirror } }
+          }
+          allprojects {
+            buildscript { repositories { maven { url = mirror } } }
+            repositories { maven { url = mirror } }
+          }
+          GRADLE
       - run: flutter pub get
       - run: flutter analyze
-      - run: flutter build apk --release --build-number=${{ github.run_number }}
+      - name: Build APK (retries on network errors)
+        run: |
+          for i in 1 2 3; do
+            flutter build apk --release --build-number=${{ github.run_number }} && exit 0
+            echo "Build attempt $i failed, retrying in 30s"; sleep 30
+          done
+          exit 1
       - name: Publish APK as the "latest" release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
