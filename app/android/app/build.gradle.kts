@@ -17,7 +17,7 @@ val signing = Properties().apply {
 
 android {
     namespace = "com.ziadbastawy.como"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
