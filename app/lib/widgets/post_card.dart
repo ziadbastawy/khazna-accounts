@@ -66,9 +66,13 @@ class PostCard extends StatelessWidget {
               ],
             ),
           ),
-          if (post.media.isNotEmpty) ...[
+          if (post.files.isNotEmpty) ...[
             const SizedBox(width: 12),
-            MediaThumb(item: post.media.first, url: urls[post.media.first.path]),
+            // The cover, when there is one, is the best preview.
+            MediaThumb(
+              item: post.cover ?? post.media.first,
+              url: urls[(post.cover ?? post.media.first).path],
+            ),
           ],
         ],
       ),

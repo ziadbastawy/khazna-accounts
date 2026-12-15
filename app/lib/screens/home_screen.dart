@@ -72,7 +72,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (stale) _urls.clear();
     final missing = [
       for (final p in posts)
-        for (final m in p.media)
+        for (final m in p.files)
           if (!_urls.containsKey(m.path)) m.path,
     ];
     if (missing.isEmpty) return;
@@ -80,16 +80,63 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (stale) _urlsFetchedAt = DateTime.now();
   }
 
+  /// Marking a post Done deletes its media files to free storage.
   Future<void> _setStatus(Post post, PostStatus status) async {
-    final previous = post.status;
-    setState(() => post.status = status);
+    final clearMedia = status == PostStatus.done && post.files.isNotEmpty;
+    if (clearMedia && !await _confirmDone()) {
+      setState(() {}); // put the dropdown back
+      return;
+    }
+    final previousStatus = post.status;
+    final previousMedia = post.media;
+    final previousCover = post.cover;
+    setState(() {
+      post.status = status;
+      if (clearMedia) {
+        post.media = [];
+        post.cover = null;
+      }
+    });
     try {
-      await widget.api.updateStatus(post.id, status);
+      await widget.api.updateStatus(post.id, status, clearMedia: clearMedia);
     } catch (e) {
       if (!mounted) return;
-      setState(() => post.status = previous);
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not update: $e')));
+      setState(() {
+        post.status = previousStatus;
+        post.media = previousMedia;
+        post.cover = previousCover;
+      });
+      _toast('Could not update: $e');
+      return;
     }
+    if (clearMedia) {
+      try {
+        await widget.api.removeFiles([for (final m in [...previousMedia, ?previousCover]) m.path]);
+      } catch (e) {
+        _toast('Files were not deleted: $e');
+      }
+    }
+  }
+
+  Future<bool> _confirmDone() async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Mark as done?'),
+        content: const Text('Its photos/videos will be deleted from the board to free up storage. '
+            'Copies you saved to the gallery stay on the phone.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Mark done')),
+        ],
+      ),
+    );
+    return yes == true;
+  }
+
+  void _toast(String msg) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
   }
 
   Future<void> _open(Post post) async {

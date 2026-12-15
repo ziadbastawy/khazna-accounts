@@ -50,6 +50,7 @@ class Post {
     required this.scheduledAt,
     required this.status,
     required this.media,
+    required this.cover,
     required this.updatedAt,
   });
 
@@ -58,8 +59,13 @@ class Post {
   final String caption;
   final DateTime scheduledAt;
   PostStatus status;
-  final List<MediaItem> media;
+  List<MediaItem> media;
+  /// Optional cover image (for example a reel's cover).
+  MediaItem? cover;
   final DateTime updatedAt;
+
+  /// Every stored file: media plus the cover.
+  List<MediaItem> get files => [...media, ?cover];
 
   factory Post.fromJson(Map<String, dynamic> j) => Post(
         id: j['id'] as String,
@@ -70,14 +76,21 @@ class Post {
         media: ((j['media'] as List?) ?? const [])
             .map((m) => MediaItem.fromJson(Map<String, dynamic>.from(m as Map)))
             .toList(),
+        cover: j['cover'] == null ? null : MediaItem.fromJson(Map<String, dynamic>.from(j['cover'] as Map)),
         updatedAt: DateTime.parse(j['updated_at'] as String).toLocal(),
       );
 
   bool get isOverdue => status == PostStatus.undone && scheduledAt.isBefore(DateTime.now());
 
   String get mediaSummary {
-    if (media.isEmpty) return 'No media';
-    if (media.first.isVideo) return '1 video';
-    return media.length == 1 ? '1 photo' : '${media.length} photos';
+    if (files.isEmpty) return status == PostStatus.done ? 'Media cleared' : 'No media';
+    final main = media.isEmpty
+        ? null
+        : media.first.isVideo
+            ? '1 video'
+            : media.length == 1
+                ? '1 photo'
+                : '${media.length} photos';
+    return [?main, if (cover != null) 'cover'].join(' + ');
   }
 }

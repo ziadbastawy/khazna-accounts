@@ -41,10 +41,10 @@ class _PostScreenState extends State<PostScreen> {
   }
 
   Future<void> _saveAll() async {
-    for (final m in post.media) {
+    for (final m in post.files) {
       if (!_saved.contains(m.path)) await _save(m);
     }
-    if (mounted && _saved.length == post.media.length) {
+    if (mounted && _saved.length == post.files.length) {
       _toast('Saved to gallery (album "$galleryAlbum")');
     }
   }
@@ -90,7 +90,7 @@ class _PostScreenState extends State<PostScreen> {
           Row(children: [
             Text('Media · ${post.mediaSummary}', style: Theme.of(context).textTheme.titleSmall),
             const Spacer(),
-            if (post.media.isNotEmpty)
+            if (post.files.isNotEmpty)
               FilledButton.tonalIcon(
                 onPressed: busy ? null : _saveAll,
                 icon: const Icon(Icons.download),
@@ -102,10 +102,11 @@ class _PostScreenState extends State<PostScreen> {
             spacing: 8,
             runSpacing: 8,
             children: [
-              for (final m in post.media)
+              for (final m in post.files)
                 Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    if (m == post.cover) const Text('Cover', style: TextStyle(fontSize: 12)),
                     MediaThumb(item: m, url: widget.urls[m.path], size: 104),
                     TextButton.icon(
                       onPressed: _saving.contains(m.path) ? null : () => _save(m),

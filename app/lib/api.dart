@@ -46,12 +46,23 @@ class BoardApi {
     return list.map((j) => Post.fromJson(Map<String, dynamic>.from(j as Map))).toList();
   }
 
-  Future<void> updateStatus(String postId, PostStatus status) async {
+  /// Changes the status. With [clearMedia] the post's media list is emptied
+  /// too (call [removeFiles] afterwards to free the storage).
+  Future<void> updateStatus(String postId, PostStatus status, {bool clearMedia = false}) async {
     final res = await _http.patch(
       _rest('posts', {'id': 'eq.$postId'}),
       headers: {..._headers, 'Prefer': 'return=minimal'},
-      body: jsonEncode({'status': status.value}),
+      body: jsonEncode({'status': status.value, if (clearMedia) ...{'media': [], 'cover': null}}),
     );
+    _ensureOk(res);
+  }
+
+  Future<void> removeFiles(List<String> paths) async {
+    if (paths.isEmpty) return;
+    final req = http.Request('DELETE', Uri.parse('$supabaseUrl/storage/v1/object/$mediaBucket'))
+      ..headers.addAll(_headers)
+      ..body = jsonEncode({'prefixes': paths});
+    final res = await http.Response.fromStream(await _http.send(req));
     _ensureOk(res);
   }
 

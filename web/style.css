@@ -126,6 +126,10 @@ select, input, textarea {
   padding: 0.1rem 0.35rem; border-radius: 4px;
 }
 .thumb-tag { left: 4px; bottom: 4px; }
+.thumb-cover {
+  position: absolute; left: 4px; top: 4px; z-index: 1; font-size: 0.7rem; color: #fff;
+  background: rgba(0, 0, 0, 0.6); padding: 0.1rem 0.35rem; border-radius: 4px;
+}
 .thumb-more { inset: 0; display: grid; place-items: center; font-size: 1rem; border-radius: 0; }
 
 /* Dialogs */

@@ -74,7 +74,7 @@ async function refresh() {
     return;
   }
   posts = data;
-  await ensureSignedUrls(posts.flatMap((p) => p.media.map((m) => m.path)));
+  await ensureSignedUrls(posts.flatMap((p) => filesOf(p).map((m) => m.path)));
   render();
   $('#sync-status').textContent = `Updated ${formatClock(new Date())}`;
 }
@@ -95,17 +95,35 @@ async function ensureSignedUrls(paths) {
 
 const urlFor = (path) => signedUrls.get(path)?.url ?? '';
 
+/** Every stored file of a post: its media plus the optional cover. */
+const filesOf = (post) => (post.cover ? [...post.media, post.cover] : post.media);
+
 async function setStatus(id, status) {
   const post = posts.find((p) => p.id === id);
-  const previous = post.status;
-  post.status = status;
+  // Done posts give their storage back: the media files are deleted.
+  const clearMedia = status === 'done' && filesOf(post).length > 0;
+  if (clearMedia && !confirm('Mark as done? Its photos/videos will be deleted to free up storage.')) {
+    render(); // put the dropdown back
+    return;
+  }
+  const previous = { status: post.status, media: post.media, cover: post.cover };
+  const changes = clearMedia ? { status, media: [], cover: null } : { status };
+  Object.assign(post, changes);
   render();
-  const { error } = await sb.from('posts').update({ status }).eq('id', id);
+  const { error } = await sb.from('posts').update(changes).eq('id', id);
   if (error) {
-    post.status = previous;
+    Object.assign(post, previous);
     render();
     toast(`Could not update: ${error.message}`);
+    return;
   }
+  if (clearMedia) await removeFiles(filesOf(previous));
+}
+
+async function removeFiles(media) {
+  if (!media.length) return;
+  const { error } = await sb.storage.from(BUCKET).remove(media.map((m) => m.path));
+  if (error) toast(`Files were not deleted: ${error.message}`);
 }
 
 async function deletePost(id) {
@@ -113,7 +131,7 @@ async function deletePost(id) {
   if (!post) return;
   const { error } = await sb.from('posts').delete().eq('id', id);
   if (error) return toast(`Could not delete: ${error.message}`);
-  if (post.media.length) await sb.storage.from(BUCKET).remove(post.media.map((m) => m.path));
+  await removeFiles(filesOf(post));
   posts = posts.filter((p) => p.id !== id);
   render();
   toast('Post deleted');
@@ -148,7 +166,7 @@ function renderCard(post) {
   head.append(platformBadge(post.platform), el('span', 'card-time', formatWhen(post)));
   card.append(head);
 
-  if (post.media.length) card.append(renderThumbs(post));
+  if (filesOf(post).length) card.append(renderThumbs(post));
 
   const caption = el('p', 'card-caption', post.caption || 'No caption');
   if (!post.caption) caption.classList.add('muted');
@@ -163,7 +181,7 @@ function renderCard(post) {
   }
   select.addEventListener('click', (e) => e.stopPropagation());
   select.addEventListener('change', () => setStatus(post.id, select.value));
-  foot.append(select, el('span', 'muted small', mediaSummary(post.media)));
+  foot.append(select, el('span', 'muted small', mediaSummary(post)));
   card.append(foot);
 
   card.addEventListener('click', () => openDetail(post.id));
@@ -172,9 +190,11 @@ function renderCard(post) {
 
 function renderThumbs(post) {
   const wrap = el('div', 'thumbs');
-  const shown = post.media.slice(0, 3);
+  const all = post.cover ? [{ ...post.cover, isCover: true }, ...post.media] : post.media;
+  const shown = all.slice(0, 3);
   for (const m of shown) {
     const box = el('div', 'thumb');
+    if (m.isCover) box.append(el('span', 'thumb-cover', 'Cover'));
     if (m.type === 'video') {
       const v = document.createElement('video');
       v.src = urlFor(m.path) + '#t=0.1';
@@ -190,8 +210,8 @@ function renderThumbs(post) {
     }
     wrap.append(box);
   }
-  if (post.media.length > shown.length) {
-    $('.thumb:last-child', wrap).append(el('span', 'thumb-more', `+${post.media.length - shown.length}`));
+  if (all.length > shown.length) {
+    $('.thumb:last-child', wrap).append(el('span', 'thumb-more', `+${all.length - shown.length}`));
   }
   return wrap;
 }
@@ -200,10 +220,11 @@ function platformBadge(platform) {
   return el('span', `platform-badge ${platform}`, PLATFORM_LABELS[platform]);
 }
 
-function mediaSummary(media) {
-  if (!media.length) return 'No media';
-  if (media[0].type === 'video') return '1 video';
-  return media.length === 1 ? '1 photo' : `${media.length} photos`;
+function mediaSummary(post) {
+  const { media, cover } = post;
+  if (!media.length && !cover) return post.status === 'done' ? 'Media cleared' : 'No media';
+  const main = !media.length ? '' : media[0].type === 'video' ? '1 video' : media.length === 1 ? '1 photo' : `${media.length} photos`;
+  return [main, cover && 'cover'].filter(Boolean).join(' + ');
 }
 
 // ---------------------------------------------------------------------------
@@ -221,9 +242,11 @@ function openDetail(id) {
   $('.detail-caption', dlg).textContent = post.caption || '(no caption)';
 
   const media = $('.detail-media', dlg);
+  const files = post.cover ? [{ ...post.cover, isCover: true }, ...post.media] : post.media;
   media.replaceChildren(
-    ...post.media.map((m) => {
+    ...files.map((m) => {
       const fig = el('figure');
+      if (m.isCover) fig.append(el('figcaption', 'small muted', 'Cover'));
       if (m.type === 'video') {
         const v = document.createElement('video');
         v.src = urlFor(m.path);
@@ -277,6 +300,7 @@ function openForm(id) {
   const post = posts.find((p) => p.id === id);
   $('#post-dialog-title').textContent = post ? 'Edit post' : 'New post';
   $('#media-field').hidden = !!post; // media is fixed once uploaded
+  $('#cover-field').hidden = !!post;
   form.media.required = false;
   if (post) {
     form.platform.value = post.platform;
@@ -314,7 +338,7 @@ form.addEventListener('submit', async (e) => {
       if (error) throw error;
       toast('Post updated');
     } else {
-      await createPost(values, [...form.media.files]);
+      await createPost(values, [...form.media.files], form.cover.files[0] ?? null);
       toast('Post added');
     }
     $('#post-dialog').close();
@@ -327,8 +351,8 @@ form.addEventListener('submit', async (e) => {
   }
 });
 
-async function createPost(values, files) {
-  const problem = validateFiles(files);
+async function createPost(values, files, coverFile) {
+  const problem = validateFiles(files) ?? validateCover(coverFile);
   if (problem) throw new Error(problem);
 
   const id = crypto.randomUUID();
@@ -349,8 +373,22 @@ async function createPost(values, files) {
         size: file.size,
       });
     }
+    let cover = null;
+    if (coverFile) {
+      showProgress('Uploading cover…');
+      const path = `${id}/cover-${safeName(coverFile.name)}`;
+      const { error } = await sb.storage.from(BUCKET).upload(path, coverFile, {
+        contentType: coverFile.type,
+        upsert: false,
+      });
+      if (error) throw error;
+      cover = { path, type: 'image', name: coverFile.name, size: coverFile.size };
+      media.push(cover); // tracked for clean-up below; split out again on insert
+    }
     showProgress('Saving…');
-    const { error } = await sb.from('posts').insert({ id, ...values, media });
+    const { error } = await sb
+      .from('posts')
+      .insert({ id, ...values, media: media.filter((m) => m !== cover), cover });
     if (error) throw error;
   } catch (err) {
     // Do not leave orphan files behind if something failed half way.
@@ -367,6 +405,13 @@ function validateFiles(files) {
   if (videos.length && files.length > 1) return 'A post is either photos, or one video. Not both.';
   const big = files.find((f) => f.size > MAX_FILE_BYTES);
   if (big) return `${big.name} is bigger than 50 MB.`;
+  return null;
+}
+
+function validateCover(file) {
+  if (!file) return null;
+  if (!file.type.startsWith('image')) return 'The cover must be an image.';
+  if (file.size > MAX_FILE_BYTES) return 'The cover is bigger than 50 MB.';
   return null;
 }
 
