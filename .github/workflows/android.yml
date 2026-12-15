@@ -56,7 +56,7 @@ jobs:
             }
           }
           beforeSettings { settings ->
-            settings.pluginManagement.repositories { maven { url = mirror } }
+            settings.pluginManagement.repositories { maven { url = mirror }; gradlePluginPortal() }
             settings.pluginManagement.repositories.configureEach(useMirror)
             settings.dependencyResolutionManagement.repositories.configureEach(useMirror)
           }
