@@ -57,6 +57,15 @@ class PostCard extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(color: post.caption.isEmpty ? muted : fg),
                 ),
+                if (post.sound.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    '♪ ${post.sound}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 12, color: muted),
+                  ),
+                ],
                 const SizedBox(height: 4),
                 Row(children: [
                   StatusDropdown(value: post.status, onChanged: onStatus, dark: isTikTok),
@@ -97,7 +106,14 @@ class PostCard extends StatelessWidget {
                 decoration: BoxDecoration(
                   gradient: isTikTok
                       ? const LinearGradient(colors: [tiktokCyan, tiktokRed])
-                      : const LinearGradient(
+                      : post.platform == Platform.both
+                          ? const LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [Color(0xFFDD2A7B), Color(0xFFDD2A7B), tiktokCyan, tiktokCyan],
+                              stops: [0, 0.5, 0.5, 1],
+                            )
+                          : const LinearGradient(
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
                           colors: [Color(0xFFF58529), Color(0xFFDD2A7B), Color(0xFF8134AF)],

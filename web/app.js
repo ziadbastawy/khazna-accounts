@@ -5,7 +5,7 @@ const BUCKET = 'media';
 const MAX_FILE_BYTES = 50 * 1024 * 1024; // Supabase free plan limit per file
 const REFRESH_MS = 30_000;
 const STATUS_LABELS = { undone: 'Undone', in_progress: 'In progress', done: 'Done' };
-const PLATFORM_LABELS = { instagram: 'Instagram', tiktok: 'TikTok' };
+const PLATFORM_LABELS = { instagram: 'Instagram', tiktok: 'TikTok', both: 'Instagram + TikTok' };
 
 const $ = (sel, root = document) => root.querySelector(sel);
 
@@ -171,6 +171,7 @@ function renderCard(post) {
   const caption = el('p', 'card-caption', post.caption || 'No caption');
   if (!post.caption) caption.classList.add('muted');
   card.append(caption);
+  if (post.sound) card.append(el('p', 'card-sound', `♪ ${post.sound}`));
 
   const foot = el('div', 'card-foot');
   const select = el('select', 'status-select');
@@ -240,6 +241,19 @@ function openDetail(id) {
   badge.textContent = PLATFORM_LABELS[post.platform];
   $('.detail-time', dlg).textContent = formatWhen(post);
   $('.detail-caption', dlg).textContent = post.caption || '(no caption)';
+  $('.detail-sound-wrap', dlg).hidden = !post.sound;
+  $('#detail-copy-sound').hidden = !post.sound;
+  const sound = $('.detail-sound', dlg);
+  sound.replaceChildren();
+  if (/^https?:\/\/\S+$/.test(post.sound)) {
+    const a = el('a', '', post.sound);
+    a.href = post.sound;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    sound.append(a);
+  } else {
+    sound.textContent = post.sound;
+  }
 
   const media = $('.detail-media', dlg);
   const files = post.cover ? [{ ...post.cover, isCover: true }, ...post.media] : post.media;
@@ -274,6 +288,12 @@ $('#detail-copy').addEventListener('click', async () => {
   toast('Caption copied');
 });
 
+$('#detail-copy-sound').addEventListener('click', async () => {
+  const post = posts.find((p) => p.id === detailId);
+  await navigator.clipboard.writeText(post?.sound ?? '');
+  toast('Sound copied');
+});
+
 $('#detail-edit').addEventListener('click', () => {
   $('#detail-dialog').close();
   openForm(detailId);
@@ -305,6 +325,7 @@ function openForm(id) {
   if (post) {
     form.platform.value = post.platform;
     form.caption.value = post.caption;
+    form.sound.value = post.sound ?? '';
     form.scheduled_at.value = toLocalInput(new Date(post.scheduled_at));
   } else {
     const soon = new Date(Date.now() + 60 * 60_000);
@@ -328,6 +349,7 @@ form.addEventListener('submit', async (e) => {
   const values = {
     platform: form.platform.value,
     caption: form.caption.value.trim(),
+    sound: form.sound.value.trim(),
     scheduled_at: new Date(form.scheduled_at.value).toISOString(),
   };
   const submit = $('#post-submit');

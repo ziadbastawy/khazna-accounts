@@ -1,6 +1,7 @@
 enum Platform {
   instagram('instagram', 'Instagram'),
-  tiktok('tiktok', 'TikTok');
+  tiktok('tiktok', 'TikTok'),
+  both('both', 'Instagram + TikTok');
 
   const Platform(this.value, this.label);
   final String value;
@@ -47,6 +48,7 @@ class Post {
     required this.id,
     required this.platform,
     required this.caption,
+    required this.sound,
     required this.scheduledAt,
     required this.status,
     required this.media,
@@ -57,6 +59,9 @@ class Post {
   final String id;
   final Platform platform;
   final String caption;
+
+  /// Sound to use: a link or a name (free text, may be empty).
+  final String sound;
   final DateTime scheduledAt;
   PostStatus status;
   List<MediaItem> media;
@@ -71,6 +76,7 @@ class Post {
         id: j['id'] as String,
         platform: Platform.parse(j['platform'] as String),
         caption: (j['caption'] as String?) ?? '',
+        sound: (j['sound'] as String?) ?? '',
         scheduledAt: DateTime.parse(j['scheduled_at'] as String).toLocal(),
         status: PostStatus.parse(j['status'] as String),
         media: ((j['media'] as List?) ?? const [])

@@ -49,6 +49,11 @@ class _PostScreenState extends State<PostScreen> {
     }
   }
 
+  Future<void> _copySound() async {
+    await Clipboard.setData(ClipboardData(text: post.sound));
+    _toast('Sound copied');
+  }
+
   Future<void> _copyCaption() async {
     await Clipboard.setData(ClipboardData(text: post.caption));
     _toast('Caption copied');
@@ -141,6 +146,27 @@ class _PostScreenState extends State<PostScreen> {
             ),
             child: SelectableText(post.caption.isEmpty ? '(no caption)' : post.caption),
           ),
+          if (post.sound.isNotEmpty) ...[
+            const SizedBox(height: 24),
+            Row(children: [
+              Text('Sound', style: Theme.of(context).textTheme.titleSmall),
+              const Spacer(),
+              FilledButton.tonalIcon(
+                onPressed: _copySound,
+                icon: const Icon(Icons.music_note),
+                label: const Text('Copy'),
+              ),
+            ]),
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: SelectableText(post.sound),
+            ),
+          ],
         ],
       ),
     );

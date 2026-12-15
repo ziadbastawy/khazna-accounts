@@ -16,11 +16,19 @@ class PlatformBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isIg = platform == Platform.instagram;
+    final isBoth = platform == Platform.both;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
       decoration: BoxDecoration(
-        gradient: isIg ? instagramGradient : null,
-        color: isIg ? null : Colors.black,
+        gradient: isIg
+            ? instagramGradient
+            : isBoth
+                ? const LinearGradient(
+                    colors: [Color(0xFFDD2A7B), Color(0xFF8134AF), Colors.black],
+                    stops: [0, 0.45, 0.55],
+                  )
+                : null,
+        color: isIg || isBoth ? null : Colors.black,
         borderRadius: BorderRadius.circular(999),
         border: isIg ? null : Border.all(color: Colors.white24),
       ),
@@ -30,7 +38,7 @@ class PlatformBadge extends StatelessWidget {
           color: Colors.white,
           fontSize: 12,
           fontWeight: FontWeight.w700,
-          shadows: isIg
+          shadows: isIg || isBoth
               ? null
               : const [
                   Shadow(color: tiktokCyan, offset: Offset(-1, 0)),

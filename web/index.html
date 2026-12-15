@@ -48,6 +48,7 @@
         <select name="platform" required>
           <option value="instagram">Instagram</option>
           <option value="tiktok">TikTok</option>
+          <option value="both">Both (Instagram + TikTok)</option>
         </select>
       </label>
 
@@ -57,6 +58,10 @@
 
       <label>Caption
         <textarea name="caption" rows="6" placeholder="Write the caption here…"></textarea>
+      </label>
+
+      <label>Sound <span class="muted small">(optional)</span>
+        <textarea name="sound" rows="2" placeholder="Link to the sound, or its name"></textarea>
       </label>
 
       <label id="media-field">Media
@@ -90,9 +95,14 @@
       <div class="detail-media"></div>
       <h3>Caption</h3>
       <pre class="detail-caption"></pre>
+      <div class="detail-sound-wrap">
+        <h3>Sound</h3>
+        <pre class="detail-sound"></pre>
+      </div>
       <div class="dialog-actions">
         <button type="button" class="btn danger" id="detail-delete">Delete</button>
         <span class="spacer"></span>
+        <button type="button" class="btn" id="detail-copy-sound">Copy sound</button>
         <button type="button" class="btn" id="detail-copy">Copy caption</button>
         <button type="button" class="btn" id="detail-edit">Edit</button>
         <button type="button" class="btn primary" data-close>Close</button>
