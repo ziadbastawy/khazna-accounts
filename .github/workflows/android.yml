@@ -1,9 +1,8 @@
 name: Build Android APK
 
+# Manual only: run it from the Actions tab ("Build Android APK" -> Run workflow)
+# when a new phone build is wanted.
 on:
-  push:
-    branches: [main]
-    paths: ['app/**', '.github/workflows/android.yml']
   workflow_dispatch:
 
 permissions:
