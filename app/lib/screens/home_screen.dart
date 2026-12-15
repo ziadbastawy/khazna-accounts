@@ -2,9 +2,11 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../alarms.dart';
 import '../api.dart';
 import '../models.dart';
 import '../widgets/post_card.dart';
+import 'alarm_setup_screen.dart';
 import 'post_screen.dart';
 
 const _refreshEvery = Duration(seconds: 60);
@@ -16,14 +18,15 @@ class HomeScreen extends StatefulWidget {
   final Future<void> Function() onForgetKey;
 
   @override
-  State<HomeScreen> createState() => _HomeScreenState();
+  State<HomeScreen> createState() => HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
+class HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   List<Post> _posts = [];
   final Map<String, String> _urls = {};
   DateTime? _urlsFetchedAt;
   bool _loading = true;
+  bool _alarmsReady = true;
   String? _error;
   Timer? _timer;
 
@@ -33,6 +36,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     _refresh();
     _timer = Timer.periodic(_refreshEvery, (_) => _refresh(silent: true));
+    _checkAlarmSetup(openIfMissing: true);
   }
 
   @override
@@ -44,7 +48,24 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _refresh(silent: true);
+    if (state == AppLifecycleState.resumed) {
+      _refresh(silent: true);
+      _checkAlarmSetup();
+    }
+  }
+
+  Future<void> refresh({bool silent = false}) => _refresh(silent: silent);
+
+  Future<void> _checkAlarmSetup({bool openIfMissing = false}) async {
+    final ok = await alarmPermissionsOk();
+    if (!mounted) return;
+    setState(() => _alarmsReady = ok);
+    if (!ok && openIfMissing) _openAlarmSetup();
+  }
+
+  Future<void> _openAlarmSetup() async {
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AlarmSetupScreen()));
+    _checkAlarmSetup();
   }
 
   Future<void> _refresh({bool silent = false}) async {
@@ -52,6 +73,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     try {
       final posts = await widget.api.fetchPosts();
       await _ensureUrls(posts);
+      await syncAlarms(posts);
       if (!mounted) return;
       setState(() {
         _posts = posts;
@@ -99,6 +121,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     });
     try {
       await widget.api.updateStatus(post.id, status, clearMedia: clearMedia);
+      await syncAlarms(_posts); // started or finished posts stop ringing
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -186,9 +209,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             ),
             PopupMenuButton<String>(
               onSelected: (v) {
+                if (v == 'alarms') _openAlarmSetup();
                 if (v == 'forget') _confirmForget();
               },
               itemBuilder: (_) => const [
+                PopupMenuItem(value: 'alarms', child: Text('Alarm setup')),
                 PopupMenuItem(value: 'forget', child: Text('Disconnect')),
               ],
             ),
@@ -200,6 +225,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         body: Column(
           children: [
             if (_loading) const LinearProgressIndicator(minHeight: 2),
+            if (!_alarmsReady)
+              MaterialBanner(
+                leading: const Icon(Icons.alarm_off, color: Colors.orange),
+                content: const Text('Alarms are not fully set up, so reminders may not ring.'),
+                actions: [TextButton(onPressed: _openAlarmSetup, child: const Text('Fix'))],
+              ),
             if (_error != null)
               MaterialBanner(
                 content: Text('Offline or server error: $_error'),
